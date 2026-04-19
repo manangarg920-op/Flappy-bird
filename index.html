@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flappy Bird Mobile Fixed</title>
+
+<style>
+html,body{
+margin:0;
+padding:0;
+overflow:hidden;
+font-family:Arial;
+background:#70c5ce;
+height:100%;
+width:100%;
+}
+
+canvas{
+display:block;
+touch-action:none;
+}
+
+#ui{
+position:fixed;
+top:10px;
+width:100%;
+text-align:center;
+color:white;
+font-size:18px;
+text-shadow:0 2px 5px black;
+z-index:5;
+}
+
+button{
+padding:10px 14px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+margin:6px;
+font-size:16px;
+touch-action: manipulation;
+}
+
+#gameOver{
+position:fixed;
+inset:0;
+display:none;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+background:rgba(0,0,0,0.8);
+color:white;
+z-index:999;
+text-align:center;
+padding:20px;
+}
+
+#shop{
+position:fixed;
+inset:0;
+display:none;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+background:rgba(0,0,0,0.9);
+color:white;
+z-index:1000;
+padding:20px;
+}
+
+.skin{
+padding:12px;
+margin:8px;
+width:220px;
+text-align:center;
+border-radius:10px;
+background:#222;
+cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+🏆 Score: <span id="score">0</span> |
+💰 Coins: <span id="coins">0</span> |
+🥇 High: <span id="high">0</span>
+<br>
+<button onclick="openShop()">🛍️ Shop</button>
+</div>
+
+<div id="gameOver">
+<h1>💀 YOU LOSE</h1>
+<p>Score: <span id="lastScore">0</span></p>
+
+<button onclick="restart()">🔄 Restart</button>
+<button onclick="openShop()">🛍️ Shop</button>
+</div>
+
+<div id="shop">
+<h2>🛍️ Shop</h2>
+<h3>💰 Coins: <span id="shopCoins">0</span></h3>
+
+<div class="skin" onclick="buySkin('yellow',0)">🟡 Yellow (FREE)</div>
+<div class="skin" onclick="buySkin('red',50)">🔴 Red (50 coins)</div>
+<div class="skin" onclick="buySkin('blue',80)">🔵 Blue (80 coins)</div>
+<div class="skin" onclick="buySkin('green',120)">🟢 Green (120 coins)</div>
+
+<button onclick="closeShop()">Close</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const c=document.getElementById("game");
+const x=c.getContext("2d");
+
+function resize(){
+c.width=window.innerWidth;
+c.height=window.innerHeight;
+}
+window.addEventListener("resize",resize);
+resize();
+
+// ================= GAME =================
+let bird,pipes,score=0,coins=0,frame=0,game=true;
+let skin="yellow";
+
+let highScore=localStorage.getItem("highScore")||0;
+document.getElementById("high").innerText=highScore;
+
+// ================= RESET =================
+function reset(){
+bird={x:120,y:200,vy:0,r:18};
+pipes=[];
+score=0;
+frame=0;
+game=true;
+
+document.getElementById("gameOver").style.display="none";
+}
+reset();
+
+// ================= SHOP =================
+function openShop(){
+document.getElementById("shop").style.display="flex";
+updateShop();
+}
+
+function closeShop(){
+document.getElementById("shop").style.display="none";
+}
+
+function updateShop(){
+document.getElementById("shopCoins").innerText=Math.floor(coins);
+}
+
+// ================= SHOP BUY =================
+function buySkin(color,price){
+if(coins>=price){
+coins-=price;
+skin=color;
+alert("Skin equipped!");
+}else{
+alert("Not enough coins!");
+}
+updateShop();
+}
+
+// ================= INPUT (FIXED MOBILE TOUCH) =================
+function flap(){
+if(game) bird.vy=-7.5;
+}
+
+// ✅ FIXED: do NOT block buttons anymore
+document.addEventListener("touchstart",function(e){
+
+// if tapping UI → ignore flap
+if(e.target.tagName==="BUTTON" || e.target.closest("#shop") || e.target.closest("#gameOver")){
+return;
+}
+
+flap();
+
+},{passive:false});
+
+// desktop
+document.addEventListener("mousedown",flap);
+document.addEventListener("keydown",e=>{
+if(e.code==="Space") flap();
+});
+
+// ================= PIPES =================
+function spawnPipe(){
+let gap=160;
+let top=100+Math.random()*(c.height*0.5);
+pipes.push({x:c.width,top:top,gap:gap});
+}
+
+// ================= BIRD =================
+function drawBird(){
+x.save();
+x.translate(bird.x,bird.y);
+
+let color="#ffeb3b";
+if(skin==="red") color="#ff5252";
+if(skin==="blue") color="#40c4ff";
+if(skin==="green") color="#69f0ae";
+
+// body
+x.fillStyle=color;
+x.beginPath();
+x.ellipse(0,0,20,15,0,0,Math.PI*2);
+x.fill();
+
+// eye
+x.fillStyle="#000";
+x.beginPath();
+x.arc(7,-4,3,0,Math.PI*2);
+x.fill();
+
+// beak
+x.fillStyle="#ff6f00";
+x.beginPath();
+x.moveTo(18,0);
+x.lineTo(28,4);
+x.lineTo(18,8);
+x.fill();
+
+x.restore();
+}
+
+// ================= PIPES =================
+function drawPipes(){
+x.fillStyle="green";
+pipes.forEach(p=>{
+x.fillRect(p.x,0,60,p.top);
+x.fillRect(p.x,p.top+p.gap,60,c.height);
+});
+}
+
+// ================= GAME OVER =================
+function lose(){
+game=false;
+
+document.getElementById("gameOver").style.display="flex";
+document.getElementById("lastScore").innerText=Math.floor(score);
+
+if(score>highScore){
+highScore=Math.floor(score);
+localStorage.setItem("highScore",highScore);
+document.getElementById("high").innerText=highScore;
+}
+}
+
+// ================= RESTART =================
+function restart(){
+reset();
+update();
+}
+
+// ================= LOOP =================
+function update(){
+if(!game) return;
+
+x.clearRect(0,0,c.width,c.height);
+
+// sky
+let g=x.createLinearGradient(0,0,0,c.height);
+g.addColorStop(0,"#4fc3f7");
+g.addColorStop(1,"#e1f5fe");
+x.fillStyle=g;
+x.fillRect(0,0,c.width,c.height);
+
+// ground
+x.fillStyle="#2e7d32";
+x.fillRect(0,c.height-60,c.width,60);
+
+// physics
+bird.vy+=0.35;
+bird.y+=bird.vy;
+
+// pipes
+if(frame%100===0) spawnPipe();
+
+pipes.forEach(p=>p.x-=3);
+pipes=pipes.filter(p=>p.x>-100);
+
+// collision
+pipes.forEach(p=>{
+if(bird.x>p.x && bird.x<p.x+60){
+if(bird.y<p.top || bird.y>p.top+p.gap){
+lose();
+}
+}
+});
+
+// bounds
+if(bird.y>c.height-60 || bird.y<0) lose();
+
+// score + coins
+score+=0.1;
+coins+=0.05;
+
+// UI update
+document.getElementById("score").innerText=Math.floor(score);
+document.getElementById("coins").innerText=Math.floor(coins);
+
+// draw
+drawPipes();
+drawBird();
+
+frame++;
+requestAnimationFrame(update);
+}
+
+update();
+</script>
+
+</body>
+</html>
